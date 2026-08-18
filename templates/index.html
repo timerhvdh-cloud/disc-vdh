@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Teste DISC - VDH</title>
+<style>
+:root{--g:#1f7a34;--g2:#2f9e44;--o:#f3922b;--bg:#f4f6f7;--line:#e4e7ec;--txt:#1f2937;--mut:#667085}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Arial,sans-serif;color:var(--txt)}
+.wrap{max-width:1080px;margin:auto;padding:24px}.top{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px 26px;display:flex;gap:22px;align-items:center;box-shadow:0 5px 20px #0000000d}
+.logo{width:105px;height:105px;object-fit:contain}.top h1{margin:0;color:var(--g);font-size:28px}.top p{margin:6px 0 0;color:var(--mut);font-size:14px}.rule{height:5px;background:linear-gradient(90deg,var(--g2),var(--o));border-radius:8px;margin-top:12px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px;margin-top:18px;box-shadow:0 4px 16px #0000000a}.card h2{margin:0 0 14px;color:var(--g);font-size:19px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}label{display:block;font-size:13px;font-weight:700;margin-bottom:6px}input{width:100%;padding:11px 12px;border:1px solid #cfd5dc;border-radius:10px;font-size:14px}
+.q{border:1px solid var(--line);border-radius:14px;padding:15px;margin:14px 0}.qt{font-weight:700;margin-bottom:10px}.op{display:grid;grid-template-columns:24px 1fr;gap:8px;border:1px solid #e7eaee;border-radius:10px;padding:9px 10px;margin:7px 0;cursor:pointer;font-weight:400}.op:hover{background:#fbfdfb}.op input{width:auto;margin-top:2px}
+button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;cursor:pointer}.primary{background:var(--g);color:#fff}.secondary{background:#e9eef2}.actions{display:flex;gap:10px;margin-top:18px}.hidden{display:none!important}.msg{padding:13px;border-radius:10px;margin-top:12px;font-weight:700}.error{background:#fdeceb;color:#b42318}.ok{background:#e8f5ee;color:#16794f}.success{text-align:center;padding:40px 20px}.success h2{font-size:27px}
+@media(max-width:700px){.grid{grid-template-columns:1fr}.top{align-items:flex-start}.logo{width:80px;height:80px}.top h1{font-size:22px}}
+</style>
+</head>
+<body><div class="wrap">
+<div class="top">{% if logo_b64 %}<img class="logo" src="data:image/png;base64,{{logo_b64}}">{% endif %}<div><h1>Questionário de Avaliação Comportamental DISC</h1><p>Preencha seus dados e responda às 15 questões.</p><div class="rule"></div></div></div>
+
+<div id="formArea">
+<section class="card"><h2>Dados de Identificação</h2><div class="grid">
+<div><label>Nome Completo *</label><input id="nome"></div>
+<div><label>Idade *</label><input id="idade" type="number" min="16" max="100" value="25"></div>
+<div><label>Cargo Atual *</label><input id="cargo_atual"></div>
+<div><label>Cargo Pretendido *</label><input id="cargo_pretendido"></div>
+<div><label>Setor / Departamento *</label><input id="setor"></div>
+<div><label>Data da Avaliação</label><input id="data" type="date"></div>
+</div></section>
+
+<section class="card"><h2>Questões do Teste DISC</h2>
+{% for q in questions %}
+<div class="q"><div class="qt">{{q.id}} - {{q.title}}</div>
+{% for letter,text in q.options.items() %}
+<label class="op"><input type="radio" name="{{q.id}}" value="{{letter}}"><span>{{text}}</span></label>
+{% endfor %}
+</div>
+{% endfor %}
+<div id="message" class="hidden"></div>
+<div class="actions"><button class="primary" type="button" onclick="finalizar()">Finalizar Avaliação</button><button class="secondary" type="button" onclick="limpar()">Limpar</button></div>
+</section>
+</div>
+
+<section id="success" class="card hidden success"><h2>🎉 Avaliação concluída com sucesso!</h2><p>Obrigado por responder ao questionário.<br>Suas respostas foram encaminhadas para a equipe de avaliação e Recursos Humanos.</p></section>
+</div>
+
+<script>
+const today=()=>{const d=new Date(),y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,"0"),dd=String(d.getDate()).padStart(2,"0");return `${y}-${m}-${dd}`};
+document.getElementById("data").value=today();
+
+function msg(t,c){const e=document.getElementById("message");e.className="msg "+c;e.textContent=t}
+function answers(){const a={};for(let i=1;i<=15;i++){const q="Q"+String(i).padStart(2,"0"),x=document.querySelector(`input[name="${q}"]:checked`);if(!x)return null;a[q]=x.value}return a}
+
+async function finalizar(){
+ const candidato={nome:document.getElementById("nome").value.trim(),idade:Number(document.getElementById("idade").value),cargo_atual:document.getElementById("cargo_atual").value.trim(),cargo_pretendido:document.getElementById("cargo_pretendido").value.trim(),setor:document.getElementById("setor").value.trim(),data:document.getElementById("data").value||today()};
+ if(!candidato.nome||!candidato.cargo_atual||!candidato.cargo_pretendido||!candidato.setor){msg("Preencha todos os campos obrigatórios.","error");return}
+ const a=answers(); if(!a){msg("Responda todas as 15 questões.","error");return}
+ msg("Enviando sua avaliação...","ok");
+ try{
+  const r=await fetch("/api/enviar",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({candidato,answers:a})});
+  const j=await r.json(); if(!r.ok||!j.ok)throw new Error(j.error||"Falha no envio.");
+  document.getElementById("formArea").classList.add("hidden");document.getElementById("success").classList.remove("hidden");window.scrollTo({top:0,behavior:"smooth"});
+ }catch(e){msg("Não foi possível enviar: "+e.message,"error")}
+}
+function limpar(){["nome","cargo_atual","cargo_pretendido","setor"].forEach(id=>document.getElementById(id).value="");document.getElementById("idade").value=25;document.getElementById("data").value=today();document.querySelectorAll('input[type=radio]').forEach(x=>x.checked=false)}
+</script></body></html>
